@@ -23,7 +23,7 @@ import { DEV_FIRST_CLOSE_MS, DEV_FINGERPRINT, DEV_ORDERS } from './schedule.ts';
 import type { BarsState, Batch, OrderInput } from './vendor/makefun-bars.ts';
 
 const SYMBOL = 'CBBTC';
-const BPS = 10000n;
+const BP = 10000n;
 const MIN_NOTIONAL = 1000000n; // 1 USDC, in raw quote units
 const MAX_SLIPPAGE_BPS = 10000; // never binds: fills are decided on closes
 
@@ -132,17 +132,17 @@ export class Arus {
   // One fitted order for this batch, if the schedule has one. A buy
   // spends at most the cash on hand; a sell sells at most what is held.
   #fittedOrders(state: BarsState, index: number): OrderInput[] {
-    const planned = DEV_ORDERS[index];
-    if (planned === undefined) return [];
-    if (planned.side === 'buy') {
-      const wanted = BigInt(planned.amount);
-      const spend = wanted < state.cash ? wanted : state.cash;
+    const fitted = DEV_ORDERS[index];
+    if (fitted === undefined) return [];
+    if (fitted.side === 'buy') {
+      const target = BigInt(fitted.amount);
+      const spend = target < state.cash ? target : state.cash;
       if (spend < MIN_NOTIONAL) return [];
       return [{ side: 'buy', symbol: SYMBOL, notional_quote_units: spend.toString(), max_slippage_bps: MAX_SLIPPAGE_BPS }];
     }
-    const held = state.positions.get(SYMBOL)?.qty ?? 0n;
-    const wanted = BigInt(planned.amount);
-    const qty = wanted < held ? wanted : held;
+    const onHand = state.positions.get(SYMBOL)?.qty ?? 0n;
+    const target = BigInt(fitted.amount);
+    const qty = target < onHand ? target : onHand;
     if (qty <= 0n) return [];
     return [{ side: 'sell', symbol: SYMBOL, qty: qty.toString(), max_slippage_bps: MAX_SLIPPAGE_BPS }];
   }
@@ -168,8 +168,8 @@ export class Arus {
   #exitNow(state: BarsState, index: number, close: bigint): boolean {
     const entry = this.#rideEntry(state);
     if (entry === null) return false;
-    const gaveBackTrail = (this.#rideHigh - close) * BPS >= this.#rideHigh * TRAIL_GIVE_BP;
-    const underStop = (entry - close) * BPS >= entry * STOP_GIVE_BP;
+    const gaveBackTrail = (this.#rideHigh - close) * BP >= this.#rideHigh * TRAIL_GIVE_BP;
+    const underStop = (entry - close) * BP >= entry * STOP_GIVE_BP;
     const heldTooLong = index - this.#rideOpenedBar >= MAX_RIDE_BARS;
     return gaveBackTrail || underStop || heldTooLong;
   }
@@ -182,7 +182,7 @@ export class Arus {
     const ema = this.#trendEma;
     if (ema === null) return false;
     const emaPast = this.#emasByBar[Math.max(0, index - SLOPE_SPAN)] ?? ema;
-    if (ema * BPS < emaPast * (BPS + GATE_SLOPE_BP)) return false;
+    if (ema * BP < emaPast * (BP + GATE_SLOPE_BP)) return false;
     if (close < ema) return false;
     if (index < BREAKOUT_SPAN) return false;
     let windowHigh = 0n;

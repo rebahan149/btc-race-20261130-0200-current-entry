@@ -7,10 +7,10 @@
 import { runBars } from './vendor/makefun-bars.ts';
 import { Arus } from './strategy.ts';
 
-const trader = new Arus();
+const bot = new Arus();
 
 await runBars({
   onBatch(state, batch) {
-    return trader.decide(state, batch);
+    return bot.decide(state, batch);
   },
 });
